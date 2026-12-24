@@ -1,0 +1,440 @@
+[
+  {
+    "id": "ods_trade_order", "name": "ods_trade_order", "cn_name": "订单主表（贴源）",
+    "layer": "ODS", "domain": "交易域", "subject": "订单",
+    "engine": "Doris", "source": "MySQL 业务库 trade.order · Flink CDC",
+    "partition": "dt（按天）", "rows": 2.86e8, "size_gb": 128.4, "quality": 96,
+    "refresh": "实时 CDC", "owner": "周子墨", "owner_id": "m1",
+    "desc": "业务库订单表全量贴源，保留原始字段与数据状态，不加工清洗。CDC 秒级同步，供下游 DWD 层消费。",
+    "fields": [
+      {"name": "order_id", "type": "BIGINT", "comment": "订单ID（主键）"},
+      {"name": "user_id", "type": "BIGINT", "comment": "用户ID"},
+      {"name": "product_id", "type": "BIGINT", "comment": "商品ID"},
+      {"name": "order_amount", "type": "DECIMAL(10,2)", "comment": "订单金额"},
+      {"name": "status", "type": "TINYINT", "comment": "订单状态 0待支付/1已支付/2已取消"},
+      {"name": "channel", "type": "VARCHAR(16)", "comment": "下单渠道"},
+      {"name": "created_at", "type": "DATETIME", "comment": "创建时间"}
+    ],
+    "upstream": ["MySQL: trade.order"], "downstream": ["dwd_fact_trade_order"],
+    "ddl": "CREATE TABLE ods.ods_trade_order (\n  order_id BIGINT NOT NULL COMMENT '订单ID',\n  user_id BIGINT COMMENT '用户ID',\n  product_id BIGINT COMMENT '商品ID',\n  order_amount DECIMAL(10,2) COMMENT '订单金额',\n  status TINYINT COMMENT '订单状态',\n  channel VARCHAR(16) COMMENT '下单渠道',\n  created_at DATETIME COMMENT '创建时间'\n) ENGINE=OLAP\nDUPLICATE KEY(order_id)\nPARTITION BY RANGE(dt) ()\nDISTRIBUTED BY HASH(order_id) BUCKETS 32\nPROPERTIES('replication_num'='3');",
+    "quality_rules": [
+      {"name": "主键唯一性", "threshold": "100%", "pass_rate": 100},
+      {"name": "空值率", "threshold": "<= 0.5%", "pass_rate": 99.6},
+      {"name": "延迟(CDC)", "threshold": "<= 60s", "pass_rate": 98.2}
+    ],
+    "heat": [320, 350, 410, 480, 520, 610, 680, 720, 690, 810, 870, 920]
+  },
+  {
+    "id": "ods_trade_payment", "name": "ods_trade_payment", "cn_name": "支付流水表（贴源）",
+    "layer": "ODS", "domain": "交易域", "subject": "支付",
+    "engine": "Doris", "source": "MySQL 业务库 trade.payment · Flink CDC",
+    "partition": "dt（按天）", "rows": 2.41e8, "size_gb": 86.2, "quality": 95,
+    "refresh": "实时 CDC", "owner": "周子墨", "owner_id": "m1",
+    "desc": "支付流水贴源层，记录每一笔支付成功/退款流水，用于支付转化与资金对账分析。",
+    "fields": [
+      {"name": "payment_id", "type": "BIGINT", "comment": "支付流水ID"},
+      {"name": "order_id", "type": "BIGINT", "comment": "关联订单ID"},
+      {"name": "pay_amount", "type": "DECIMAL(10,2)", "comment": "支付金额"},
+      {"name": "pay_type", "type": "TINYINT", "comment": "支付方式 1微信/2支付宝/3银联"},
+      {"name": "pay_time", "type": "DATETIME", "comment": "支付时间"}
+    ],
+    "upstream": ["MySQL: trade.payment"], "downstream": ["dwd_fact_trade_payment"],
+    "ddl": "CREATE TABLE ods.ods_trade_payment (\n  payment_id BIGINT NOT NULL COMMENT '支付流水ID',\n  order_id BIGINT COMMENT '关联订单ID',\n  pay_amount DECIMAL(10,2) COMMENT '支付金额',\n  pay_type TINYINT COMMENT '支付方式',\n  pay_time DATETIME COMMENT '支付时间'\n) ENGINE=OLAP\nDUPLICATE KEY(payment_id)\nPARTITION BY RANGE(dt) ()\nDISTRIBUTED BY HASH(payment_id) BUCKETS 24;",
+    "quality_rules": [
+      {"name": "主键唯一性", "threshold": "100%", "pass_rate": 100},
+      {"name": "金额非负", "threshold": "100%", "pass_rate": 100},
+      {"name": "延迟(CDC)", "threshold": "<= 60s", "pass_rate": 97.5}
+    ],
+    "heat": [280, 300, 350, 390, 440, 470, 510, 560, 590, 620, 660, 700]
+  },
+  {
+    "id": "ods_user_info", "name": "ods_user_info", "cn_name": "用户信息表（贴源）",
+    "layer": "ODS", "domain": "用户域", "subject": "用户",
+    "engine": "Doris", "source": "MySQL 业务库 user.info · Flink CDC",
+    "partition": "dt（按天）", "rows": 9.2e7, "size_gb": 32.8, "quality": 97,
+    "refresh": "实时 CDC", "owner": "林晚晴", "owner_id": "m3",
+    "desc": "用户注册与基础资料贴源，包含注册渠道、城市、会员等级等原始属性。",
+    "fields": [
+      {"name": "user_id", "type": "BIGINT", "comment": "用户ID（主键）"},
+      {"name": "nickname", "type": "VARCHAR(64)", "comment": "昵称"},
+      {"name": "city", "type": "VARCHAR(32)", "comment": "注册城市"},
+      {"name": "register_channel", "type": "VARCHAR(16)", "comment": "注册渠道"},
+      {"name": "vip_level", "type": "TINYINT", "comment": "会员等级 0-5"},
+      {"name": "created_at", "type": "DATETIME", "comment": "注册时间"}
+    ],
+    "upstream": ["MySQL: user.info"], "downstream": ["dwd_dim_user"],
+    "ddl": "CREATE TABLE ods.ods_user_info (\n  user_id BIGINT NOT NULL COMMENT '用户ID',\n  nickname VARCHAR(64) COMMENT '昵称',\n  city VARCHAR(32) COMMENT '注册城市',\n  register_channel VARCHAR(16) COMMENT '注册渠道',\n  vip_level TINYINT COMMENT '会员等级',\n  created_at DATETIME COMMENT '注册时间'\n) ENGINE=OLAP\nDUPLICATE KEY(user_id)\nDISTRIBUTED BY HASH(user_id) BUCKETS 16;",
+    "quality_rules": [
+      {"name": "主键唯一性", "threshold": "100%", "pass_rate": 100},
+      {"name": "城市枚举合法", "threshold": ">= 99%", "pass_rate": 99.8}
+    ],
+    "heat": [190, 210, 230, 260, 280, 300, 330, 350, 380, 400, 420, 450]
+  },
+  {
+    "id": "ods_product_info", "name": "ods_product_info", "cn_name": "商品信息表（贴源）",
+    "layer": "ODS", "domain": "商品域", "subject": "商品",
+    "engine": "Doris", "source": "MySQL 业务库 product.info · Flink CDC",
+    "partition": "dt（按天）", "rows": 3.4e7, "size_gb": 12.6, "quality": 98,
+    "refresh": "实时 CDC", "owner": "陈墨白", "owner_id": "m4",
+    "desc": "商品基础信息贴源：类目、品牌、价格等原始属性，供商品维表加工。",
+    "fields": [
+      {"name": "product_id", "type": "BIGINT", "comment": "商品ID（主键）"},
+      {"name": "product_name", "type": "VARCHAR(128)", "comment": "商品名称"},
+      {"name": "category_id", "type": "BIGINT", "comment": "类目ID"},
+      {"name": "brand", "type": "VARCHAR(64)", "comment": "品牌"},
+      {"name": "price", "type": "DECIMAL(10,2)", "comment": "售价"}
+    ],
+    "upstream": ["MySQL: product.info"], "downstream": ["dwd_dim_product"],
+    "ddl": "CREATE TABLE ods.ods_product_info (\n  product_id BIGINT NOT NULL COMMENT '商品ID',\n  product_name VARCHAR(128) COMMENT '商品名称',\n  category_id BIGINT COMMENT '类目ID',\n  brand VARCHAR(64) COMMENT '品牌',\n  price DECIMAL(10,2) COMMENT '售价'\n) ENGINE=OLAP\nDUPLICATE KEY(product_id)\nDISTRIBUTED BY HASH(product_id) BUCKETS 8;",
+    "quality_rules": [{"name": "价格非负", "threshold": "100%", "pass_rate": 100}],
+    "heat": [150, 170, 180, 200, 220, 240, 260, 280, 300, 320, 340, 360]
+  },
+  {
+    "id": "ods_marketing_log", "name": "ods_marketing_log", "cn_name": "营销埋点日志（贴源）",
+    "layer": "ODS", "domain": "营销域", "subject": "营销",
+    "engine": "Doris", "source": "客户端埋点 · Kafka topic: event_marketing",
+    "partition": "dt+hh（按小时）", "rows": 1.52e9, "size_gb": 480.5, "quality": 94,
+    "refresh": "实时写入", "owner": "陈墨白", "owner_id": "m4",
+    "desc": "营销活动曝光/点击埋点原始日志，JSON 半结构化，经 Flink 解析后进入 DWD。",
+    "fields": [
+      {"name": "event_id", "type": "VARCHAR(64)", "comment": "事件ID"},
+      {"name": "user_id", "type": "BIGINT", "comment": "用户ID"},
+      {"name": "campaign_id", "type": "BIGINT", "comment": "活动ID"},
+      {"name": "event_type", "type": "VARCHAR(16)", "comment": "事件类型 expose/click/convert"},
+      {"name": "raw_json", "type": "STRING", "comment": "原始埋点JSON"},
+      {"name": "event_time", "type": "DATETIME", "comment": "事件时间"}
+    ],
+    "upstream": ["Kafka: event_marketing"], "downstream": ["dwd_fact_user_behavior"],
+    "ddl": "CREATE TABLE ods.ods_marketing_log (\n  event_id VARCHAR(64) NOT NULL,\n  user_id BIGINT COMMENT '用户ID',\n  campaign_id BIGINT COMMENT '活动ID',\n  event_type VARCHAR(16) COMMENT '事件类型',\n  raw_json STRING COMMENT '原始JSON',\n  event_time DATETIME COMMENT '事件时间'\n) ENGINE=OLAP\nDUPLICATE KEY(event_id)\nPARTITION BY RANGE(dt, hh) ()\nDISTRIBUTED BY HASH(event_id) BUCKETS 48;",
+    "quality_rules": [
+      {"name": "JSON 解析成功率", "threshold": ">= 99.5%", "pass_rate": 99.7},
+      {"name": "延迟(写入)", "threshold": "<= 30s", "pass_rate": 98.9}
+    ],
+    "heat": [410, 450, 500, 560, 610, 660, 720, 780, 830, 890, 950, 1020]
+  },
+  {
+    "id": "ods_supply_inventory", "name": "ods_supply_inventory", "cn_name": "库存表（贴源）",
+    "layer": "ODS", "domain": "供应链域", "subject": "库存",
+    "engine": "Doris", "source": "MySQL 业务库 supply.inventory · Flink CDC",
+    "partition": "dt（按天）", "rows": 2.1e7, "size_gb": 7.8, "quality": 96,
+    "refresh": "实时 CDC", "owner": "韩青山", "owner_id": "m5",
+    "desc": "仓库库存水位贴源，支撑库存预警与补货预测。",
+    "fields": [
+      {"name": "sku_id", "type": "BIGINT", "comment": "SKU ID（主键）"},
+      {"name": "warehouse_id", "type": "BIGINT", "comment": "仓库ID"},
+      {"name": "quantity", "type": "INT", "comment": "可用库存"},
+      {"name": "updated_at", "type": "DATETIME", "comment": "更新时间"}
+    ],
+    "upstream": ["MySQL: supply.inventory"], "downstream": ["ads_supply_forecast"],
+    "ddl": "CREATE TABLE ods.ods_supply_inventory (\n  sku_id BIGINT NOT NULL COMMENT 'SKU ID',\n  warehouse_id BIGINT COMMENT '仓库ID',\n  quantity INT COMMENT '可用库存',\n  updated_at DATETIME COMMENT '更新时间'\n) ENGINE=OLAP\nDUPLICATE KEY(sku_id)\nDISTRIBUTED BY HASH(sku_id) BUCKETS 8;",
+    "quality_rules": [{"name": "库存非负", "threshold": "100%", "pass_rate": 99.9}],
+    "heat": [90, 100, 110, 120, 130, 150, 160, 170, 180, 200, 210, 230]
+  },
+  {
+    "id": "dwd_fact_trade_order", "name": "dwd_fact_trade_order", "cn_name": "订单明细事实（宽表）",
+    "layer": "DWD", "domain": "交易域", "subject": "订单",
+    "engine": "Doris", "source": "ods_trade_order + 维表关联",
+    "partition": "dt（按天）", "rows": 2.86e8, "size_gb": 156.2, "quality": 97,
+    "refresh": "每 5 分钟", "owner": "周子墨", "owner_id": "m1",
+    "desc": "订单事实明细：完成脏数据清洗、枚举标准化、省市维表关联，形成星型模型核心事实表。",
+    "fields": [
+      {"name": "order_id", "type": "BIGINT", "comment": "订单ID"},
+      {"name": "user_id", "type": "BIGINT", "comment": "用户ID"},
+      {"name": "province", "type": "VARCHAR(32)", "comment": "省份（标准化）"},
+      {"name": "city", "type": "VARCHAR(32)", "comment": "城市（标准化）"},
+      {"name": "channel", "type": "VARCHAR(16)", "comment": "渠道（标准化）"},
+      {"name": "order_amount", "type": "DECIMAL(10,2)", "comment": "订单金额"},
+      {"name": "status", "type": "VARCHAR(8)", "comment": "状态（枚举标准化）"},
+      {"name": "created_at", "type": "DATETIME", "comment": "创建时间"}
+    ],
+    "upstream": ["ods_trade_order", "dwd_dim_user", "dwd_dim_product"], "downstream": ["dws_trade_user_1d", "dws_trade_province_1d"],
+    "ddl": "CREATE TABLE dwd.dwd_fact_trade_order (\n  order_id BIGINT NOT NULL,\n  user_id BIGINT,\n  province VARCHAR(32) COMMENT '省份',\n  city VARCHAR(32) COMMENT '城市',\n  channel VARCHAR(16) COMMENT '渠道',\n  order_amount DECIMAL(10,2),\n  status VARCHAR(8),\n  created_at DATETIME\n) ENGINE=OLAP\nDUPLICATE KEY(order_id)\nPARTITION BY RANGE(dt) ()\nDISTRIBUTED BY HASH(order_id) BUCKETS 32\nPROPERTIES('replication_num'='3');",
+    "quality_rules": [
+      {"name": "主键唯一性", "threshold": "100%", "pass_rate": 100},
+      {"name": "空值率", "threshold": "<= 0.5%", "pass_rate": 99.8},
+      {"name": "省市合法率", "threshold": ">= 99.9%", "pass_rate": 99.9}
+    ],
+    "heat": [520, 560, 620, 690, 750, 820, 890, 960, 1010, 1080, 1150, 1210]
+  },
+  {
+    "id": "dwd_fact_trade_payment", "name": "dwd_fact_trade_payment", "cn_name": "支付事实明细",
+    "layer": "DWD", "domain": "交易域", "subject": "支付",
+    "engine": "Doris", "source": "ods_trade_payment + ods_trade_order 关联",
+    "partition": "dt（按天）", "rows": 2.41e8, "size_gb": 96.8, "quality": 97,
+    "refresh": "每 5 分钟", "owner": "周子墨", "owner_id": "m1",
+    "desc": "支付事实明细：关联订单信息补全支付场景，供支付转化率、支付漏斗分析。",
+    "fields": [
+      {"name": "payment_id", "type": "BIGINT", "comment": "支付流水ID"},
+      {"name": "order_id", "type": "BIGINT", "comment": "订单ID"},
+      {"name": "user_id", "type": "BIGINT", "comment": "用户ID"},
+      {"name": "pay_amount", "type": "DECIMAL(10,2)", "comment": "支付金额"},
+      {"name": "pay_type", "type": "VARCHAR(8)", "comment": "支付方式（标准化）"},
+      {"name": "pay_time", "type": "DATETIME", "comment": "支付时间"}
+    ],
+    "upstream": ["ods_trade_payment", "ods_trade_order"], "downstream": ["dws_trade_user_1d", "ads_gmv_dashboard"],
+    "ddl": "CREATE TABLE dwd.dwd_fact_trade_payment (\n  payment_id BIGINT NOT NULL,\n  order_id BIGINT,\n  user_id BIGINT,\n  pay_amount DECIMAL(10,2),\n  pay_type VARCHAR(8),\n  pay_time DATETIME\n) ENGINE=OLAP\nDUPLICATE KEY(payment_id)\nPARTITION BY RANGE(dt) ()\nDISTRIBUTED BY HASH(payment_id) BUCKETS 24;",
+    "quality_rules": [
+      {"name": "金额与订单一致性", "threshold": ">= 99.95%", "pass_rate": 99.97},
+      {"name": "主键唯一性", "threshold": "100%", "pass_rate": 100}
+    ],
+    "heat": [380, 410, 450, 490, 530, 570, 610, 650, 690, 730, 770, 810]
+  },
+  {
+    "id": "dwd_dim_user", "name": "dwd_dim_user", "cn_name": "用户维表（SCD Type2）",
+    "layer": "DWD", "domain": "用户域", "subject": "用户",
+    "engine": "Doris", "source": "ods_user_info + 注册渠道映射",
+    "partition": "全量快照", "rows": 9.2e7, "size_gb": 40.5, "quality": 98,
+    "refresh": "每小时", "owner": "林晚晴", "owner_id": "m3",
+    "desc": "用户维表采用缓慢变化维 Type2 方案，保留历史版本（start_date/end_date），支撑用户画像与同期群分析。",
+    "fields": [
+      {"name": "user_key", "type": "BIGINT", "comment": "代理键"},
+      {"name": "user_id", "type": "BIGINT", "comment": "业务主键"},
+      {"name": "city", "type": "VARCHAR(32)", "comment": "城市"},
+      {"name": "register_channel", "type": "VARCHAR(16)", "comment": "注册渠道"},
+      {"name": "vip_level", "type": "TINYINT", "comment": "会员等级"},
+      {"name": "start_date", "type": "DATE", "comment": "生效日期"},
+      {"name": "end_date", "type": "DATE", "comment": "失效日期（9999-12-31 为当前版本）"}
+    ],
+    "upstream": ["ods_user_info"], "downstream": ["dwd_fact_trade_order", "dws_user_active_1d", "ads_user_profile"],
+    "ddl": "CREATE TABLE dwd.dwd_dim_user (\n  user_key BIGINT NOT NULL COMMENT '代理键',\n  user_id BIGINT COMMENT '业务主键',\n  city VARCHAR(32), register_channel VARCHAR(16),\n  vip_level TINYINT, start_date DATE, end_date DATE\n) ENGINE=OLAP\nDUPLICATE KEY(user_key)\nDISTRIBUTED BY HASH(user_key) BUCKETS 16;",
+    "quality_rules": [
+      {"name": "代理键唯一性", "threshold": "100%", "pass_rate": 100},
+      {"name": "SCD 区间不重叠", "threshold": "100%", "pass_rate": 99.9}
+    ],
+    "heat": [300, 330, 360, 390, 430, 460, 500, 540, 580, 620, 660, 700]
+  },
+  {
+    "id": "dwd_dim_product", "name": "dwd_dim_product", "cn_name": "商品维表",
+    "layer": "DWD", "domain": "商品域", "subject": "商品",
+    "engine": "Doris", "source": "ods_product_info + 类目体系映射",
+    "partition": "全量快照", "rows": 3.4e7, "size_gb": 15.2, "quality": 98,
+    "refresh": "每小时", "owner": "陈墨白", "owner_id": "m4",
+    "desc": "商品维表：关联三级类目体系，标准化品牌命名，是商品分析的事实-维度枢纽。",
+    "fields": [
+      {"name": "product_id", "type": "BIGINT", "comment": "商品ID"},
+      {"name": "product_name", "type": "VARCHAR(128)", "comment": "商品名称"},
+      {"name": "cat1", "type": "VARCHAR(32)", "comment": "一级类目"},
+      {"name": "cat2", "type": "VARCHAR(32)", "comment": "二级类目"},
+      {"name": "cat3", "type": "VARCHAR(32)", "comment": "三级类目"},
+      {"name": "brand", "type": "VARCHAR(64)", "comment": "品牌"},
+      {"name": "price", "type": "DECIMAL(10,2)", "comment": "售价"}
+    ],
+    "upstream": ["ods_product_info"], "downstream": ["dwd_fact_trade_order", "dws_product_sales_1d", "ads_product_ranking"],
+    "ddl": "CREATE TABLE dwd.dwd_dim_product (\n  product_id BIGINT NOT NULL,\n  product_name VARCHAR(128), cat1 VARCHAR(32), cat2 VARCHAR(32),\n  cat3 VARCHAR(32), brand VARCHAR(64), price DECIMAL(10,2)\n) ENGINE=OLAP\nDUPLICATE KEY(product_id)\nDISTRIBUTED BY HASH(product_id) BUCKETS 8;",
+    "quality_rules": [{"name": "类目层级完整", "threshold": ">= 99%", "pass_rate": 99.5}],
+    "heat": [240, 260, 280, 300, 330, 350, 380, 410, 440, 470, 500, 530]
+  },
+  {
+    "id": "dwd_fact_user_behavior", "name": "dwd_fact_user_behavior", "cn_name": "用户行为明细（埋点解析）",
+    "layer": "DWD", "domain": "用户域", "subject": "行为",
+    "engine": "Doris", "source": "ods_marketing_log + user_event 埋点",
+    "partition": "dt（按天）", "rows": 1.52e9, "size_gb": 520.8, "quality": 95,
+    "refresh": "实时写入", "owner": "林晚晴", "owner_id": "m3",
+    "desc": "埋点 JSON 经 Flink 解析展平后的行为明细，支撑漏斗、留存与营销归因分析。",
+    "fields": [
+      {"name": "event_id", "type": "VARCHAR(64)", "comment": "事件ID"},
+      {"name": "user_id", "type": "BIGINT", "comment": "用户ID"},
+      {"name": "session_id", "type": "VARCHAR(64)", "comment": "会话ID（Flink 会话窗口生成）"},
+      {"name": "campaign_id", "type": "BIGINT", "comment": "活动ID"},
+      {"name": "event_type", "type": "VARCHAR(16)", "comment": "事件类型"},
+      {"name": "page", "type": "VARCHAR(64)", "comment": "页面"},
+      {"name": "event_time", "type": "DATETIME", "comment": "事件时间"}
+    ],
+    "upstream": ["ods_marketing_log"], "downstream": ["dws_user_active_1d", "dws_marketing_campaign_1d"],
+    "ddl": "CREATE TABLE dwd.dwd_fact_user_behavior (\n  event_id VARCHAR(64) NOT NULL,\n  user_id BIGINT, session_id VARCHAR(64), campaign_id BIGINT,\n  event_type VARCHAR(16), page VARCHAR(64), event_time DATETIME\n) ENGINE=OLAP\nDUPLICATE KEY(event_id)\nPARTITION BY RANGE(dt) ()\nDISTRIBUTED BY HASH(event_id) BUCKETS 48;",
+    "quality_rules": [
+      {"name": "session 归属率", "threshold": ">= 95%", "pass_rate": 97.8},
+      {"name": "延迟(写入)", "threshold": "<= 30s", "pass_rate": 98.5}
+    ],
+    "heat": [460, 500, 550, 600, 660, 720, 780, 840, 900, 960, 1020, 1080]
+  },
+  {
+    "id": "dws_trade_user_1d", "name": "dws_trade_user_1d", "cn_name": "用户交易汇总（日）",
+    "layer": "DWS", "domain": "交易域", "subject": "用户交易",
+    "engine": "Doris", "source": "dwd_fact_trade_order 聚合",
+    "partition": "dt（按天）", "rows": 6.8e7, "size_gb": 22.6, "quality": 98,
+    "refresh": "每小时", "owner": "周子墨", "owner_id": "m1",
+    "desc": "按 用户×日 粒度汇总支付金额、笔数、客单价，是用户价值分层（RFM）的输入。",
+    "fields": [
+      {"name": "user_id", "type": "BIGINT", "comment": "用户ID"},
+      {"name": "dt", "type": "DATE", "comment": "统计日期"},
+      {"name": "pay_amount", "type": "DECIMAL(16,2)", "comment": "当日支付金额"},
+      {"name": "order_cnt", "type": "INT", "comment": "当日订单数"},
+      {"name": "avg_price", "type": "DECIMAL(10,2)", "comment": "客单价"}
+    ],
+    "upstream": ["dwd_fact_trade_order"], "downstream": ["ads_gmv_dashboard", "ads_user_profile"],
+    "ddl": "CREATE TABLE dws.dws_trade_user_1d (\n  user_id BIGINT NOT NULL, dt DATE NOT NULL,\n  pay_amount DECIMAL(16,2) SUM DEFAULT '0',\n  order_cnt INT SUM DEFAULT '0',\n  avg_price DECIMAL(10,2) MAX DEFAULT '0'\n) ENGINE=OLAP\nAGGREGATE KEY(user_id, dt)\nDISTRIBUTED BY HASH(user_id) BUCKETS 16;",
+    "quality_rules": [{"name": "与明细对账差异", "threshold": "<= 0.1%", "pass_rate": 99.95}],
+    "heat": [430, 460, 500, 540, 580, 620, 670, 710, 750, 800, 850, 890]
+  },
+  {
+    "id": "dws_trade_province_1d", "name": "dws_trade_province_1d", "cn_name": "省份交易汇总（日）",
+    "layer": "DWS", "domain": "交易域", "subject": "区域交易",
+    "engine": "Doris", "source": "dwd_fact_trade_order 聚合",
+    "partition": "dt（按天）", "rows": 1.2e5, "size_gb": 0.1, "quality": 99,
+    "refresh": "每小时", "owner": "周子墨", "owner_id": "m1",
+    "desc": "按 省份×日 汇总的 GMV、订单与支付转化，驱动区域经营分析。",
+    "fields": [
+      {"name": "province", "type": "VARCHAR(32)", "comment": "省份"},
+      {"name": "dt", "type": "DATE", "comment": "统计日期"},
+      {"name": "gmv", "type": "DECIMAL(18,2)", "comment": "GMV"},
+      {"name": "order_cnt", "type": "INT", "comment": "订单数"},
+      {"name": "pay_rate", "type": "DECIMAL(5,4)", "comment": "支付转化率"}
+    ],
+    "upstream": ["dwd_fact_trade_order", "dwd_fact_trade_payment"], "downstream": ["ads_gmv_dashboard"],
+    "ddl": "CREATE TABLE dws.dws_trade_province_1d (\n  province VARCHAR(32) NOT NULL, dt DATE NOT NULL,\n  gmv DECIMAL(18,2) SUM DEFAULT '0',\n  order_cnt INT SUM DEFAULT '0',\n  pay_rate DECIMAL(5,4) MAX DEFAULT '0'\n) ENGINE=OLAP\nAGGREGATE KEY(province, dt)\nDISTRIBUTED BY HASH(province) BUCKETS 8;",
+    "quality_rules": [{"name": "与明细对账差异", "threshold": "<= 0.1%", "pass_rate": 99.98}],
+    "heat": [280, 300, 330, 360, 390, 420, 450, 490, 520, 560, 600, 630]
+  },
+  {
+    "id": "dws_user_active_1d", "name": "dws_user_active_1d", "cn_name": "用户活跃汇总（日）",
+    "layer": "DWS", "domain": "用户域", "subject": "活跃",
+    "engine": "Doris", "source": "dwd_fact_user_behavior 聚合",
+    "partition": "dt（按天）", "rows": 8.9e7, "size_gb": 18.4, "quality": 97,
+    "refresh": "每小时", "owner": "林晚晴", "owner_id": "m3",
+    "desc": "DAU/MAU、访问频次、时长等活跃指标汇总，支撑留存与生命周期分析。",
+    "fields": [
+      {"name": "user_id", "type": "BIGINT", "comment": "用户ID"},
+      {"name": "dt", "type": "DATE", "comment": "统计日期"},
+      {"name": "pv", "type": "INT", "comment": "访问次数"},
+      {"name": "duration", "type": "INT", "comment": "停留时长(秒)"},
+      {"name": "is_new", "type": "TINYINT", "comment": "是否新用户"}
+    ],
+    "upstream": ["dwd_fact_user_behavior"], "downstream": ["ads_user_profile"],
+    "ddl": "CREATE TABLE dws.dws_user_active_1d (\n  user_id BIGINT NOT NULL, dt DATE NOT NULL,\n  pv INT SUM DEFAULT '0', duration INT SUM DEFAULT '0',\n  is_new TINYINT MAX DEFAULT '0'\n) ENGINE=OLAP\nAGGREGATE KEY(user_id, dt)\nDISTRIBUTED BY HASH(user_id) BUCKETS 16;",
+    "quality_rules": [{"name": "PV 环比波动", "threshold": "<= 30%", "pass_rate": 99.2}],
+    "heat": [350, 380, 410, 440, 470, 510, 550, 590, 630, 670, 710, 750]
+  },
+  {
+    "id": "dws_product_sales_1d", "name": "dws_product_sales_1d", "cn_name": "商品销售汇总（日）",
+    "layer": "DWS", "domain": "商品域", "subject": "商品销售",
+    "engine": "Doris", "source": "dwd_fact_trade_order + dwd_dim_product",
+    "partition": "dt（按天）", "rows": 5.2e7, "size_gb": 16.8, "quality": 98,
+    "refresh": "每小时", "owner": "陈墨白", "owner_id": "m4",
+    "desc": "按 商品×日 汇总销量与销售额，为排行榜与类目分析提供支撑。",
+    "fields": [
+      {"name": "product_id", "type": "BIGINT", "comment": "商品ID"},
+      {"name": "dt", "type": "DATE", "comment": "统计日期"},
+      {"name": "sale_cnt", "type": "INT", "comment": "销量"},
+      {"name": "sale_amount", "type": "DECIMAL(18,2)", "comment": "销售额"}
+    ],
+    "upstream": ["dwd_fact_trade_order", "dwd_dim_product"], "downstream": ["ads_product_ranking"],
+    "ddl": "CREATE TABLE dws.dws_product_sales_1d (\n  product_id BIGINT NOT NULL, dt DATE NOT NULL,\n  sale_cnt INT SUM DEFAULT '0', sale_amount DECIMAL(18,2) SUM DEFAULT '0'\n) ENGINE=OLAP\nAGGREGATE KEY(product_id, dt)\nDISTRIBUTED BY HASH(product_id) BUCKETS 16;",
+    "quality_rules": [{"name": "与订单明细对账", "threshold": "<= 0.1%", "pass_rate": 99.96}],
+    "heat": [310, 340, 370, 400, 430, 460, 500, 540, 580, 620, 660, 700]
+  },
+  {
+    "id": "dws_marketing_campaign_1d", "name": "dws_marketing_campaign_1d", "cn_name": "营销活动汇总（日）",
+    "layer": "DWS", "domain": "营销域", "subject": "活动效果",
+    "engine": "Doris", "source": "dwd_fact_user_behavior + dwd_fact_trade_order",
+    "partition": "dt（按天）", "rows": 4.1e6, "size_gb": 2.2, "quality": 96,
+    "refresh": "每小时", "owner": "陈墨白", "owner_id": "m4",
+    "desc": "按 活动×日 汇总曝光、点击、转化与带来的 GMV，输出活动 ROI。",
+    "fields": [
+      {"name": "campaign_id", "type": "BIGINT", "comment": "活动ID"},
+      {"name": "dt", "type": "DATE", "comment": "统计日期"},
+      {"name": "expose_cnt", "type": "BIGINT", "comment": "曝光数"},
+      {"name": "click_cnt", "type": "BIGINT", "comment": "点击数"},
+      {"name": "convert_cnt", "type": "INT", "comment": "转化数"},
+      {"name": "gmv", "type": "DECIMAL(18,2)", "comment": "带来GMV"}
+    ],
+    "upstream": ["dwd_fact_user_behavior", "dwd_fact_trade_order"], "downstream": ["ads_marketing_roi"],
+    "ddl": "CREATE TABLE dws.dws_marketing_campaign_1d (\n  campaign_id BIGINT NOT NULL, dt DATE NOT NULL,\n  expose_cnt BIGINT SUM DEFAULT '0', click_cnt BIGINT SUM DEFAULT '0',\n  convert_cnt INT SUM DEFAULT '0', gmv DECIMAL(18,2) SUM DEFAULT '0'\n) ENGINE=OLAP\nAGGREGATE KEY(campaign_id, dt)\nDISTRIBUTED BY HASH(campaign_id) BUCKETS 8;",
+    "quality_rules": [{"name": "转化率合理性", "threshold": "<= 30%", "pass_rate": 99.9}],
+    "heat": [220, 240, 260, 280, 310, 340, 370, 400, 430, 460, 490, 520]
+  },
+  {
+    "id": "ads_gmv_dashboard", "name": "ads_gmv_dashboard", "cn_name": "GMV 经营大屏",
+    "layer": "ADS", "domain": "交易域", "subject": "经营总览",
+    "engine": "Doris", "source": "dws_trade_* 汇总",
+    "partition": "dt（按天）", "rows": 3.6e5, "size_gb": 0.2, "quality": 99,
+    "refresh": "每 5 分钟", "owner": "周子墨", "owner_id": "m1",
+    "desc": "面向经营大屏的应用层指标：GMV、订单、支付转化、省份 TOP，5 分钟级刷新。",
+    "fields": [
+      {"name": "dt", "type": "DATE", "comment": "统计日期"},
+      {"name": "gmv", "type": "DECIMAL(20,2)", "comment": "GMV"},
+      {"name": "order_cnt", "type": "INT", "comment": "订单数"},
+      {"name": "pay_rate", "type": "DECIMAL(5,4)", "comment": "支付转化率"},
+      {"name": "uv", "type": "INT", "comment": "访客数"}
+    ],
+    "upstream": ["dws_trade_user_1d", "dws_trade_province_1d"], "downstream": ["数据服务: svc_gmv_query"],
+    "ddl": "CREATE TABLE ads.ads_gmv_dashboard (\n  dt DATE NOT NULL, gmv DECIMAL(20,2) SUM DEFAULT '0',\n  order_cnt INT SUM DEFAULT '0', pay_rate DECIMAL(5,4) MAX DEFAULT '0',\n  uv INT SUM DEFAULT '0'\n) ENGINE=OLAP\nAGGREGATE KEY(dt)\nDISTRIBUTED BY HASH(dt) BUCKETS 4;",
+    "quality_rules": [{"name": "与 DWS 对账差异", "threshold": "<= 0.01%", "pass_rate": 100}],
+    "heat": [880, 920, 980, 1040, 1100, 1180, 1250, 1320, 1390, 1460, 1540, 1610]
+  },
+  {
+    "id": "ads_user_profile", "name": "ads_user_profile", "cn_name": "用户画像标签表",
+    "layer": "ADS", "domain": "用户域", "subject": "画像",
+    "engine": "Doris", "source": "dws_trade_user_1d + dws_user_active_1d + dwd_dim_user",
+    "partition": "全量快照", "rows": 9.2e7, "size_gb": 30.6, "quality": 96,
+    "refresh": "每天", "owner": "林晚晴", "owner_id": "m3",
+    "desc": "RFM 分层、活跃分层、消费偏好等标签，供精准营销与个性化推荐使用。",
+    "fields": [
+      {"name": "user_id", "type": "BIGINT", "comment": "用户ID"},
+      {"name": "rfm_level", "type": "VARCHAR(8)", "comment": "RFM 分层（高价值/成长/沉默/流失）"},
+      {"name": "active_level", "type": "VARCHAR(8)", "comment": "活跃分层"},
+      {"name": "prefer_cat", "type": "VARCHAR(32)", "comment": "偏好类目"},
+      {"name": "vip_level", "type": "TINYINT", "comment": "会员等级"}
+    ],
+    "upstream": ["dws_trade_user_1d", "dws_user_active_1d", "dwd_dim_user"], "downstream": ["数据服务: svc_user_profile"],
+    "ddl": "CREATE TABLE ads.ads_user_profile (\n  user_id BIGINT NOT NULL, rfm_level VARCHAR(8), active_level VARCHAR(8),\n  prefer_cat VARCHAR(32), vip_level TINYINT\n) ENGINE=OLAP\nDUPLICATE KEY(user_id)\nDISTRIBUTED BY HASH(user_id) BUCKETS 16;",
+    "quality_rules": [{"name": "标签覆盖率", "threshold": ">= 98%", "pass_rate": 99.1}],
+    "heat": [520, 560, 610, 660, 720, 780, 840, 900, 960, 1030, 1090, 1160]
+  },
+  {
+    "id": "ads_product_ranking", "name": "ads_product_ranking", "cn_name": "商品销售排行榜",
+    "layer": "ADS", "domain": "商品域", "subject": "排行榜",
+    "engine": "Doris", "source": "dws_product_sales_1d + dwd_dim_product",
+    "partition": "dt（按天）", "rows": 3.4e7, "size_gb": 8.6, "quality": 99,
+    "refresh": "每小时", "owner": "陈墨白", "owner_id": "m4",
+    "desc": "商品 TOP 榜与类目榜，直接服务运营与首页推荐位。",
+    "fields": [
+      {"name": "product_id", "type": "BIGINT", "comment": "商品ID"},
+      {"name": "dt", "type": "DATE", "comment": "统计日期"},
+      {"name": "rank_no", "type": "INT", "comment": "排名"},
+      {"name": "sale_amount", "type": "DECIMAL(18,2)", "comment": "销售额"}
+    ],
+    "upstream": ["dws_product_sales_1d", "dwd_dim_product"], "downstream": ["数据服务: svc_product_top"],
+    "ddl": "CREATE TABLE ads.ads_product_ranking (\n  product_id BIGINT NOT NULL, dt DATE NOT NULL,\n  rank_no INT MAX DEFAULT '0', sale_amount DECIMAL(18,2) SUM DEFAULT '0'\n) ENGINE=OLAP\nAGGREGATE KEY(product_id, dt)\nDISTRIBUTED BY HASH(product_id) BUCKETS 16;",
+    "quality_rules": [{"name": "排名单调性", "threshold": "100%", "pass_rate": 100}],
+    "heat": [400, 440, 480, 520, 570, 620, 670, 720, 770, 830, 880, 930]
+  },
+  {
+    "id": "ads_marketing_roi", "name": "ads_marketing_roi", "cn_name": "营销 ROI 报表",
+    "layer": "ADS", "domain": "营销域", "subject": "ROI",
+    "engine": "Doris", "source": "dws_marketing_campaign_1d",
+    "partition": "dt（按天）", "rows": 4.1e6, "size_gb": 1.9, "quality": 97,
+    "refresh": "每天", "owner": "陈墨白", "owner_id": "m4",
+    "desc": "活动 ROI 与渠道投放效果报表，指导营销预算分配。",
+    "fields": [
+      {"name": "campaign_id", "type": "BIGINT", "comment": "活动ID"},
+      {"name": "dt", "type": "DATE", "comment": "统计日期"},
+      {"name": "cost", "type": "DECIMAL(16,2)", "comment": "投放成本"},
+      {"name": "gmv", "type": "DECIMAL(18,2)", "comment": "带来GMV"},
+      {"name": "roi", "type": "DECIMAL(6,2)", "comment": "ROI"}
+    ],
+    "upstream": ["dws_marketing_campaign_1d"], "downstream": ["数据服务: svc_marketing_roi"],
+    "ddl": "CREATE TABLE ads.ads_marketing_roi (\n  campaign_id BIGINT NOT NULL, dt DATE NOT NULL,\n  cost DECIMAL(16,2) SUM DEFAULT '0', gmv DECIMAL(18,2) SUM DEFAULT '0',\n  roi DECIMAL(6,2) MAX DEFAULT '0'\n) ENGINE=OLAP\nAGGREGATE KEY(campaign_id, dt)\nDISTRIBUTED BY HASH(campaign_id) BUCKETS 8;",
+    "quality_rules": [{"name": "ROI 合理性", "threshold": "0-100", "pass_rate": 99.9}],
+    "heat": [260, 280, 310, 340, 370, 400, 440, 470, 510, 550, 590, 620]
+  },
+  {
+    "id": "ads_supply_forecast", "name": "ads_supply_forecast", "cn_name": "供应链补货预测",
+    "layer": "ADS", "domain": "供应链域", "subject": "补货",
+    "engine": "Doris", "source": "ods_supply_inventory + dws_product_sales_1d",
+    "partition": "dt（按天）", "rows": 2.1e7, "size_gb": 5.4, "quality": 95,
+    "refresh": "每天", "owner": "韩青山", "owner_id": "m5",
+    "desc": "基于销量趋势与库存水位的补货建议，含安全库存与建议补货量。",
+    "fields": [
+      {"name": "sku_id", "type": "BIGINT", "comment": "SKU ID"},
+      {"name": "dt", "type": "DATE", "comment": "统计日期"},
+      {"name": "stock", "type": "INT", "comment": "当前库存"},
+      {"name": "safety_stock", "type": "INT", "comment": "安全库存"},
+      {"name": "suggest_replenish", "type": "INT", "comment": "建议补货量"}
+    ],
+    "upstream": ["ods_supply_inventory", "dws_product_sales_1d"], "downstream": ["数据服务: svc_inventory_warning"],
+    "ddl": "CREATE TABLE ads.ads_supply_forecast (\n  sku_id BIGINT NOT NULL, dt DATE NOT NULL,\n  stock INT SUM DEFAULT '0', safety_stock INT SUM DEFAULT '0',\n  suggest_replenish INT SUM DEFAULT '0'\n) ENGINE=OLAP\nAGGREGATE KEY(sku_id, dt)\nDISTRIBUTED BY HASH(sku_id) BUCKETS 8;",
+    "quality_rules": [{"name": "预测误差 MAPE", "threshold": "<= 15%", "pass_rate": 94.2}],
+    "heat": [180, 200, 220, 240, 260, 280, 300, 320, 350, 370, 400, 430]
+  }
+]

@@ -1,0 +1,108 @@
+{
+  "members": [
+    {"id": "m1", "name": "周子墨", "title": "数据平台负责人", "group": "数据开发组", "level": "P8",
+     "years": 6.5, "color": "#3987e5", "load": 3,
+     "skills": ["数仓建模", "Flink", "Spark", "指标体系"], "desc": "主导数仓分层体系与指标平台建设，北极星指标负责人。"},
+    {"id": "m2", "name": "苏念安", "title": "实时计算专家", "group": "实时计算组", "level": "P7",
+     "years": 5.2, "color": "#199e70", "load": 4,
+     "skills": ["Flink", "Kafka", "OLAP", "性能调优"], "desc": "负责实时链路稳定性与 Flink 平台化建设。"},
+    {"id": "m3", "name": "林晚晴", "title": "高级数据开发", "group": "数据开发组", "level": "P7",
+     "years": 4.8, "color": "#d55181", "load": 3,
+     "skills": ["离线数仓", "画像标签", "Spark SQL"], "desc": "用户域数据 owner，负责画像体系与 RFM 分层。"},
+    {"id": "m4", "name": "陈墨白", "title": "数据开发工程师", "group": "数据开发组", "level": "P6",
+     "years": 3.1, "color": "#c98500", "load": 5,
+     "skills": ["ETL", "SQL", "营销分析"], "desc": "营销域数据 owner，负责 ROI 与漏斗分析体系。"},
+    {"id": "m5", "name": "韩青山", "title": "平台架构师", "group": "平台架构组", "level": "P7",
+     "years": 6.0, "color": "#9085e9", "load": 2,
+     "skills": ["SpringCloud", "中台架构", "稳定性", "DDD"], "desc": "负责中台架构与稳定性体系，混沌演练发起人。"},
+    {"id": "m6", "name": "江疏影", "title": "AI 应用工程师", "group": "AI 应用组", "level": "P7",
+     "years": 4.2, "color": "#e66767", "load": 4,
+     "skills": ["LLM", "RAG", "Agent", "Prompt"], "desc": "负责数据智能助手与 NL2SQL 工程化落地。"},
+    {"id": "m7", "name": "陆一帆", "title": "数据开发工程师", "group": "实时计算组", "level": "P6",
+     "years": 2.8, "color": "#38bdf8", "load": 4,
+     "skills": ["Flink SQL", "Kafka", "实时数仓"], "desc": "实时宽表加工与营销漏斗任务开发。"},
+    {"id": "m8", "name": "温以宁", "title": "数据服务工程师", "group": "平台架构组", "level": "P6",
+     "years": 3.4, "color": "#34d399", "load": 3,
+     "skills": ["Java", "SpringCloud", "网关", "API 治理"], "desc": "数据服务网关与 API 治理平台 owner。"}
+  ],
+  "groups": [
+    {"name": "数据开发组", "lead": "周子墨", "count": 3, "focus": "数仓分层建模 / 指标体系 / 离线链路"},
+    {"name": "实时计算组", "lead": "苏念安", "count": 2, "focus": "Flink 实时链路 / Kafka / OLAP 加速"},
+    {"name": "平台架构组", "lead": "韩青山", "count": 2, "focus": "中台架构 / 稳定性 / 数据服务网关"},
+    {"name": "AI 应用组", "lead": "江疏影", "count": 1, "focus": "智能助手 / NL2SQL / RAG 工程化"}
+  ],
+  "tasks": [
+    {"id": "t1", "title": "DWS 交易汇总层补数（11 月历史）", "status": "todo", "priority": "P1",
+     "owner_id": "m1", "due": "2026-12-26", "project": "数仓建设", "tags": ["补数", "DWS"]},
+    {"id": "t2", "title": "订单实时宽表双流 join 优化", "status": "doing", "priority": "P0",
+     "owner_id": "m2", "due": "2026-12-25", "project": "实时计算", "tags": ["Flink", "性能"]},
+    {"id": "t3", "title": "RFM 分层口径 v2 方案评审", "status": "review", "priority": "P1",
+     "owner_id": "m3", "due": "2026-12-27", "project": "指标平台", "tags": ["方案评审", "画像"]},
+    {"id": "t4", "title": "双十二活动 ROI 复盘报告", "status": "doing", "priority": "P2",
+     "owner_id": "m4", "due": "2026-12-28", "project": "营销分析", "tags": ["复盘"]},
+    {"id": "t5", "title": "混沌演练：Doris BE 节点宕机", "status": "review", "priority": "P1",
+     "owner_id": "m5", "due": "2026-12-30", "project": "稳定性", "tags": ["混沌演练"]},
+    {"id": "t6", "title": "NL2SQL 支持窗口函数与多表 join", "status": "doing", "priority": "P1",
+     "owner_id": "m6", "due": "2026-12-31", "project": "AI 赋能", "tags": ["NL2SQL", "Agent"]},
+    {"id": "t7", "title": "营销漏斗实时任务状态监控告警", "status": "todo", "priority": "P2",
+     "owner_id": "m7", "due": "2027-01-05", "project": "实时计算", "tags": ["监控"]},
+    {"id": "t8", "title": "数据服务网关限流策略升级", "status": "done", "priority": "P2",
+     "owner_id": "m8", "due": "2026-12-20", "project": "数据服务", "tags": ["网关"]},
+    {"id": "t9", "title": "Q1 数据中台 OKR 制定与对齐", "status": "doing", "priority": "P1",
+     "owner_id": "m1", "due": "2026-12-31", "project": "团队管理", "tags": ["OKR"]}
+  ],
+  "reviews": [
+    {"id": "r1", "title": "用户画像 RFM 分层口径 v2 方案", "author_id": "m3", "status": "评审中",
+     "date": "2026-12-26", "reviewers": ["m1", "m6"],
+     "comments": [{"who": "m1", "text": "建议将沉默用户再细分 30/60/90 天三档，支撑召回策略。"}],
+     "doc": "RFM 分层口径 v2：将原 4 层扩展为 7 层，新增流失预警窗口……"},
+    {"id": "r2", "title": "实时链路双机房容灾方案", "author_id": "m2", "status": "已通过",
+     "date": "2026-12-18", "reviewers": ["m1", "m5"],
+     "comments": [{"who": "m5", "text": "Kafka 镜像与 Flink 状态快照方案可行，注意 RPO 目标 30s。"},
+                  {"who": "m1", "text": "通过。排期 Q1 灰度。"}],
+     "doc": "Flink 作业级双机房容灾：Kafka MM2 镜像 + Savepoint 异地备份……"},
+    {"id": "r3", "title": "NL2SQL 引擎技术选型（RAG vs Fine-tune）", "author_id": "m6", "status": "待评审",
+     "date": "2026-12-29", "reviewers": ["m1", "m5", "m3"],
+     "comments": [],
+     "doc": "对比 RAG 元数据增强与微调方案的成本、准确率与维护复杂度……"},
+    {"id": "r4", "title": "数据服务网关统一鉴权方案", "author_id": "m8", "status": "需修改",
+     "date": "2026-12-22", "reviewers": ["m5", "m1"],
+     "comments": [{"who": "m5", "text": "AK/SK 轮换策略缺少兜底方案，请补充密钥泄露应急流程。"}],
+     "doc": "统一 AK/SK + JWT 双模鉴权，接入 KMS 密钥托管……"}
+  ],
+  "growth": [
+    {"member_id": "m4", "mentor": "周子墨", "goal": "P6 → P7：独立负责营销域数仓建设",
+     "progress": 65, "milestones": [
+       {"name": "完成维度建模课程", "done": true},
+       {"name": "独立交付活动 ROI 体系", "done": true},
+       {"name": "主导一次跨域方案评审", "done": false},
+       {"name": "培养 1 名校招生", "done": false}]},
+    {"member_id": "m7", "mentor": "苏念安", "goal": "Flink 性能调优专项进阶",
+     "progress": 80, "milestones": [
+       {"name": "Checkpoint 调优实战", "done": true},
+       {"name": "背压排查方法论沉淀", "done": true},
+       {"name": "状态后端选型分享", "done": false}]},
+    {"member_id": "m8", "mentor": "韩青山", "goal": "中台架构全局视角培养",
+     "progress": 45, "milestones": [
+       {"name": "网关高可用改造", "done": true},
+       {"name": "参与混沌演练设计", "done": false},
+       {"name": "架构评审主讲人", "done": false}]},
+    {"member_id": "m3", "mentor": "韩青山", "goal": "P7 → P8：数据域建模方法论输出",
+     "progress": 50, "milestones": [
+       {"name": "用户域模型体系化重构", "done": true},
+       {"name": "建模规范 2.0 编写", "done": false},
+       {"name": "团队建模培训", "done": false}]}
+  ],
+  "shares": [
+    {"id": "s1", "title": "Flink 背压排查与调优实战", "speaker_id": "m2", "date": "2026-12-19",
+     "status": "已结束", "attendees": 14, "material": "docs/share/flink-backpressure.md"},
+    {"id": "s2", "title": "RAG 在数据问答场景的工程实践", "speaker_id": "m6", "date": "2026-12-26",
+     "status": "即将开始", "attendees": 18, "material": "docs/share/rag-practice.md"},
+    {"id": "s3", "title": "数仓建模规范 2.0 宣贯", "speaker_id": "m1", "date": "2027-01-08",
+     "status": "已预约", "attendees": 0, "material": "docs/share/modeling-spec-2.0.md"}
+  ],
+  "oncall": [
+    {"week": "本周 (12/22-12/28)", "primary": "陈墨白", "backup": "陆一帆"},
+    {"week": "下周 (12/29-01/04)", "primary": "江疏影", "backup": "温以宁"}
+  ]
+}

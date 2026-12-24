@@ -1,0 +1,43 @@
+{
+  "flink_jobs": [
+    {"id": "flink-rt-orders", "name": "订单实时宽表加工", "type": "Flink SQL",
+     "status": "RUNNING", "parallelism": 24, "cpu": 62.4, "memory": 71.2,
+     "delay_ms": 320, "throughput": 4210, "backpressure": "low", "ck_ms": 620, "restarts": 1,
+     "version": "1.18.1", "uptime_h": 412, "owner": "周子墨", "desc": "双流 join 订单×支付，产出交易实时宽表"}
+   ,
+    {"id": "flink-cdc-trade", "name": "交易库 CDC 采集", "type": "Flink CDC",
+     "status": "RUNNING", "parallelism": 8, "cpu": 34.6, "memory": 45.8,
+     "delay_ms": 210, "throughput": 3860, "backpressure": "low", "ck_ms": 430, "restarts": 0,
+     "version": "3.1.0", "uptime_h": 866, "owner": "周子墨", "desc": "MySQL binlog 秒级采集同步 ODS"}
+   ,
+    {"id": "flink-user-profile", "name": "用户画像实时更新", "type": "Flink SQL",
+     "status": "RUNNING", "parallelism": 16, "cpu": 48.2, "memory": 58.6,
+     "delay_ms": 890, "throughput": 2940, "backpressure": "medium", "ck_ms": 3100, "restarts": 2,
+     "version": "1.18.1", "uptime_h": 268, "owner": "林晚晴", "desc": "行为流实时更新 RFM 分层标签"}
+   ,
+    {"id": "flink-cdc-inventory", "name": "库存 CDC 采集", "type": "Flink CDC",
+     "status": "RUNNING", "parallelism": 4, "cpu": 21.8, "memory": 32.4,
+     "delay_ms": 150, "throughput": 960, "backpressure": "low", "ck_ms": 380, "restarts": 0,
+     "version": "3.1.0", "uptime_h": 866, "owner": "韩青山", "desc": "库存水位实时同步"}
+   ,
+    {"id": "flink-rt-funnel", "name": "营销漏斗实时计算", "type": "Flink SQL",
+     "status": "RUNNING", "parallelism": 12, "cpu": 41.5, "memory": 52.1,
+     "delay_ms": 540, "throughput": 1830, "backpressure": "low", "ck_ms": 780, "restarts": 0,
+     "version": "1.18.1", "uptime_h": 166, "owner": "陈墨白", "desc": "曝光-点击-下单-支付漏斗实时统计"}
+   ,
+    {"id": "flink-batch-offline", "name": "离线批处理（Spark on K8s）", "type": "Batch",
+     "status": "RUNNING", "parallelism": 32, "cpu": 55.8, "memory": 64.0,
+     "delay_ms": 0, "throughput": 0, "backpressure": "-", "ck_ms": 0, "restarts": 0,
+     "version": "Spark 3.5", "uptime_h": 48, "owner": "韩青山", "desc": "离线 ETL 批处理任务集"}
+  ],
+  "kafka_topics": [
+    {"name": "trade_order", "partitions": 24, "replicas": 3, "retention_h": 72,
+     "desc": "订单事件流（Flink CDC 产出）"},
+    {"name": "payment_binlog", "partitions": 12, "replicas": 3, "retention_h": 72,
+     "desc": "支付流水 binlog 流"},
+    {"name": "user_event", "partitions": 16, "replicas": 3, "retention_h": 48,
+     "desc": "客户端埋点事件流"},
+    {"name": "inventory_cdc", "partitions": 6, "replicas": 3, "retention_h": 48,
+     "desc": "库存变更流"}
+  ]
+}

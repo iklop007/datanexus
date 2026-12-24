@@ -1,0 +1,57 @@
+[
+  {"id": "pl_cdc_trade", "name": "业务库交易数据 CDC 同步", "type": "CDC",
+   "engine": "Flink CDC", "schedule": "实时", "interval_sec": 45, "base_duration": 6, "fail_rate": 0.02,
+   "owner": "周子墨", "owner_id": "m1", "node": "flink-cdc-01", "target_table": "ods_trade_order",
+   "base_rows": 286000000, "sla": "延迟 <= 60s", "desc": "Flink CDC 捕获 MySQL trade 库 binlog，秒级同步至 ODS 层（含订单/支付两张表）。",
+   "dag_stages": [{"name": "Binlog 捕获", "layer": "source"}, {"name": "Schema 映射", "layer": "ods"}, {"name": "写入 Doris ODS", "layer": "ods"}],
+   "status": "success", "last_run": 0, "today_runs": 0, "today_fail": 0}
+ ,
+  {"id": "pl_rt_order_wide", "name": "订单实时宽表加工", "type": "实时",
+   "engine": "Flink SQL", "schedule": "实时", "interval_sec": 20, "base_duration": 4, "fail_rate": 0.01,
+   "owner": "周子墨", "owner_id": "m1", "node": "flink-rt-orders", "target_table": "dwd_fact_trade_order",
+   "base_rows": 286000000, "sla": "延迟 <= 5s", "desc": "订单流 × 用户维 × 商品维实时 join，产出订单明细宽表（双流 join + 状态 TTL 2h）。",
+   "dag_stages": [{"name": "消费 Kafka", "layer": "source"}, {"name": "维表 Join", "layer": "dwd"}, {"name": "标准化清洗", "layer": "dwd"}, {"name": "写入 Doris", "layer": "dwd"}],
+   "status": "success", "last_run": 0, "today_runs": 0, "today_fail": 0}
+ ,
+  {"id": "pl_dwd_orders_etl", "name": "ODS → DWD 订单明细 ETL", "type": "离线",
+   "engine": "Spark SQL", "schedule": "每 5 分钟", "interval_sec": 55, "base_duration": 9, "fail_rate": 0.03,
+   "owner": "周子墨", "owner_id": "m1", "node": "spark-01", "target_table": "dwd_fact_trade_order",
+   "base_rows": 286000000, "sla": "产出延迟 <= 15min", "desc": "订单贴源数据清洗：脏数据过滤、枚举标准化、省市映射，写入 DWD 事实明细。",
+   "dag_stages": [{"name": "读取 ODS", "layer": "source"}, {"name": "脏数据过滤", "layer": "dwd"}, {"name": "枚举标准化", "layer": "dwd"}, {"name": "省市维表关联", "layer": "dwd"}, {"name": "写入 DWD", "layer": "dwd"}],
+   "status": "success", "last_run": 0, "today_runs": 0, "today_fail": 0}
+ ,
+  {"id": "pl_dws_trade_1h", "name": "DWD → DWS 交易汇总", "type": "离线",
+   "engine": "Spark SQL", "schedule": "每小时", "interval_sec": 90, "base_duration": 12, "fail_rate": 0.02,
+   "owner": "周子墨", "owner_id": "m1", "node": "spark-02", "target_table": "dws_trade_user_1d",
+   "base_rows": 68000000, "sla": "产出延迟 <= 1.5h", "desc": "按 用户×日 / 省份×日 预聚合交易指标，产出 DWS 汇总层。",
+   "dag_stages": [{"name": "读取 DWD", "layer": "source"}, {"name": "用户日粒度聚合", "layer": "dws"}, {"name": "省份日粒度聚合", "layer": "dws"}, {"name": "写入 DWS", "layer": "dws"}],
+   "status": "success", "last_run": 0, "today_runs": 0, "today_fail": 0}
+ ,
+  {"id": "pl_ads_gmv_5min", "name": "DWS → ADS 经营看板刷新", "type": "离线",
+   "engine": "Doris Routine Load", "schedule": "每 5 分钟", "interval_sec": 60, "base_duration": 5, "fail_rate": 0.01,
+   "owner": "周子墨", "owner_id": "m1", "node": "doris-fe-01", "target_table": "ads_gmv_dashboard",
+   "base_rows": 360000, "sla": "产出延迟 <= 10min", "desc": "汇总 DWS 产出经营大屏指标，供数据服务 svc_gmv_query 与实时大屏消费。",
+   "dag_stages": [{"name": "读取 DWS", "layer": "source"}, {"name": "大屏指标计算", "layer": "ads"}, {"name": "写入 ADS", "layer": "ads"}],
+   "status": "success", "last_run": 0, "today_runs": 0, "today_fail": 0}
+ ,
+  {"id": "pl_rt_user_profile", "name": "用户画像实时更新", "type": "实时",
+   "engine": "Flink SQL", "schedule": "实时", "interval_sec": 30, "base_duration": 6, "fail_rate": 0.03,
+   "owner": "林晚晴", "owner_id": "m3", "node": "flink-user-profile", "target_table": "ads_user_profile",
+   "base_rows": 92000000, "sla": "延迟 <= 10s", "desc": "用户行为流实时更新 RFM 与活跃分层标签，驱动个性化推荐。",
+   "dag_stages": [{"name": "消费行为流", "layer": "source"}, {"name": "RFM 分层计算", "layer": "ads"}, {"name": "标签写入", "layer": "ads"}],
+   "status": "success", "last_run": 0, "today_runs": 0, "today_fail": 0}
+ ,
+  {"id": "pl_cdc_inventory", "name": "库存 CDC 同步", "type": "CDC",
+   "engine": "Flink CDC", "schedule": "实时", "interval_sec": 40, "base_duration": 5, "fail_rate": 0.01,
+   "owner": "韩青山", "owner_id": "m5", "node": "flink-cdc-02", "target_table": "ods_supply_inventory",
+   "base_rows": 21000000, "sla": "延迟 <= 30s", "desc": "库存表 binlog 实时同步，支撑库存预警与补货预测。",
+   "dag_stages": [{"name": "Binlog 捕获", "layer": "source"}, {"name": "写入 Doris ODS", "layer": "ods"}],
+   "status": "success", "last_run": 0, "today_runs": 0, "today_fail": 0}
+ ,
+  {"id": "pl_quality_audit", "name": "全链路数据质量稽核", "type": "离线",
+   "engine": "质量引擎", "schedule": "每小时", "interval_sec": 100, "base_duration": 8, "fail_rate": 0.05,
+   "owner": "韩青山", "owner_id": "m5", "node": "spark-03", "target_table": null,
+   "base_rows": 0, "sla": "告警延迟 <= 5min", "desc": "对核心链路执行 28 条质量规则（唯一性/空值率/对账差异），失败即触发告警并拦截下游。",
+   "dag_stages": [{"name": "规则加载", "layer": "source"}, {"name": "唯一性校验", "layer": "dwd"}, {"name": "空值率校验", "layer": "dwd"}, {"name": "对账校验", "layer": "dws"}, {"name": "报告产出", "layer": "ads"}],
+   "status": "success", "last_run": 0, "today_runs": 0, "today_fail": 0}
+]

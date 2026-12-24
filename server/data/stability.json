@@ -1,0 +1,80 @@
+{
+  "slo": [
+    {"service": "数据服务网关", "sli": "可用性", "target": 99.99, "current": 99.982, "budget": 62.5,
+     "trend": [99.99, 99.99, 99.98, 99.99, 99.97, 99.99, 99.98]},
+    {"service": "实时订单链路", "sli": "端到端延迟 <= 5s", "target": 99.9, "current": 99.87, "budget": 71.0,
+     "trend": [99.9, 99.9, 99.8, 99.9, 99.8, 99.9, 99.9]},
+    {"service": "离线任务", "sli": "SLA 达成率", "target": 99.5, "current": 99.62, "budget": 82.4,
+     "trend": [99.5, 99.6, 99.5, 99.7, 99.6, 99.6, 99.6]},
+    {"service": "Doris 集群", "sli": "查询可用性", "target": 99.95, "current": 99.94, "budget": 45.8,
+     "trend": [99.95, 99.96, 99.95, 99.94, 99.95, 99.94, 99.94]}
+  ],
+  "alerts": [
+    {"id": "ALT000321", "level": "P1", "service": "数据服务", "target": "svc_gmv_query",
+     "title": "数据服务 / svc_gmv_query", "content": "P99 延迟 892ms 超过 SLO 500ms，触发熔断候选，已切换至从集群。",
+     "status": "处理中", "owner": "周子墨", "time": 1766541000000, "ack_time": 1766541120000, "close_time": null, "auto": false},
+    {"id": "ALT000320", "level": "P2", "service": "数据质量", "target": "dws_trade_user_1d",
+     "title": "数据质量 / dws_trade_user_1d", "content": "分区空值率超阈值 (1.8% > 0.5%)，质量稽核任务已拦截下游产出。",
+     "status": "待处理", "owner": null, "time": 1766540400000, "ack_time": null, "close_time": null, "auto": false},
+    {"id": "ALT000319", "level": "P3", "service": "实时计算", "target": "flink-user-profile",
+     "title": "实时计算 / flink-user-profile", "content": "Checkpoint 耗时 4.2s，接近 5s 告警线，请关注状态后端压力。",
+     "status": "已关闭", "owner": "苏念安", "time": 1766536800000, "ack_time": 1766537000000, "close_time": 1766539500000, "auto": false},
+    {"id": "ALT000318", "level": "P2", "service": "数据质量", "target": "ods_payment_log",
+     "title": "数据质量 / ods_payment_log", "content": "CDC 同步延迟 128s 超过基线 60s，已自动触发水位检查。",
+     "status": "已关闭", "owner": "周子墨", "time": 1766532000000, "ack_time": 1766532300000, "close_time": 1766535000000, "auto": false},
+    {"id": "ALT000317", "level": "P3", "service": "资源", "target": "Doris-BE-03",
+     "title": "资源 / Doris-BE-03", "content": "磁盘使用率 82%，接近 85% 水位，建议扩容评估。",
+     "status": "已关闭", "owner": "韩青山", "time": 1766526000000, "ack_time": 1766526200000, "close_time": 1766529000000, "auto": false}
+  ],
+  "deploys": [
+    {"id": "d1", "service": "数据服务网关", "version": "v2.4.0", "env": "生产", "type": "灰度",
+     "gray_percent": 25, "status": "灰度中", "operator": "温以宁", "time": 1766540000000,
+     "desc": "限流算法升级：令牌桶 → 滑动窗口，新增按调用方维度配额。",
+     "history": [{"step": "准备发布", "time": "10:02", "done": true}, {"step": "灰度 10%", "time": "10:15", "done": true}, {"step": "灰度 25%", "time": "10:32", "done": true}, {"step": "灰度 50%", "time": "", "done": false}, {"step": "全量", "time": "", "done": false}]},
+    {"id": "d2", "service": "实时订单宽表", "version": "v3.1.2", "env": "生产", "type": "全量",
+     "gray_percent": 100, "status": "已全量", "operator": "苏念安", "time": 1766520000000,
+     "desc": "双流 join 状态 TTL 2h → 1.5h，降低状态体积 28%。",
+     "history": [{"step": "准备发布", "time": "09:30", "done": true}, {"step": "灰度 10%", "time": "09:45", "done": true}, {"step": "灰度 25%", "time": "10:00", "done": true}, {"step": "灰度 50%", "time": "10:20", "done": true}, {"step": "全量", "time": "10:50", "done": true}]},
+    {"id": "d3", "service": "数据服务网关", "version": "v2.3.9", "env": "生产", "type": "全量",
+     "gray_percent": 0, "status": "已回滚", "operator": "温以宁", "time": 1766490000000,
+     "desc": "鉴权中间件升级导致部分客户端 401，观察 5 分钟后回滚。",
+     "history": [{"step": "准备发布", "time": "14:00", "done": true}, {"step": "灰度 10%", "time": "14:12", "done": true}, {"step": "回滚", "time": "14:19", "done": true}]}
+  ],
+  "chaos": [
+    {"id": "ch1", "name": "数据服务延迟注入演练", "type": "latency", "target_node": null,
+     "desc": "向数据服务网关注入 800ms 网络延迟，验证熔断器与降级策略。",
+     "status": "未开始", "progress": 0, "report": null, "plan_time": "2026-12-24 15:00"},
+    {"id": "ch2", "name": "Doris BE 节点宕机演练", "type": "node_down", "target_node": "flink-rt-orders",
+     "desc": "模拟 Flink 任务节点宕机，验证作业自动重启与 Kafka 积压恢复。",
+     "status": "未开始", "progress": 0, "report": null, "plan_time": "2026-12-26 22:00"},
+    {"id": "ch3", "name": "大促流量突增演练", "type": "surge", "target_node": null,
+     "desc": "将订单流量放大 3 倍持续 60s，验证弹性扩容与限流保护。",
+     "status": "已完成", "progress": 100, "report": "演练完成：流量 3 倍持续 60s，Flink 自动扩容至 48 并行度，P99 延迟峰值 620ms 未击穿 SLO，全链路无 P0/P1 告警。",
+     "plan_time": "2026-12-18 23:00"}
+  ],
+  "traces": [
+    {"id": "TRACE-9f2a1c", "service": "svc_gmv_query", "duration_ms": 186, "status": "ok",
+     "time": 1766541000000,
+     "spans": [
+       {"name": "Gateway 鉴权", "service": "api-gateway", "start_ms": 0, "dur_ms": 8, "status": "ok"},
+       {"name": "参数校验", "service": "data-service", "start_ms": 8, "dur_ms": 4, "status": "ok"},
+       {"name": "查询 ADS 层", "service": "data-service", "start_ms": 12, "dur_ms": 152, "status": "ok"},
+       {"name": "Doris 查询", "service": "doris-fe", "start_ms": 15, "dur_ms": 138, "status": "ok"},
+       {"name": "缓存写入", "service": "redis", "start_ms": 164, "dur_ms": 3, "status": "ok"},
+       {"name": "响应组装", "service": "data-service", "start_ms": 168, "dur_ms": 18, "status": "ok"}]},
+    {"id": "TRACE-8b3e02", "service": "svc_user_profile", "duration_ms": 64, "status": "ok",
+     "time": 1766540900000,
+     "spans": [
+       {"name": "Gateway 鉴权", "service": "api-gateway", "start_ms": 0, "dur_ms": 6, "status": "ok"},
+       {"name": "标签查询", "service": "data-service", "start_ms": 6, "dur_ms": 52, "status": "ok"},
+       {"name": "Doris 查询", "service": "doris-fe", "start_ms": 8, "dur_ms": 44, "status": "ok"}]},
+    {"id": "TRACE-7c1d88", "service": "svc_gmv_query", "duration_ms": 892, "status": "error",
+     "time": 1766540800000,
+     "spans": [
+       {"name": "Gateway 鉴权", "service": "api-gateway", "start_ms": 0, "dur_ms": 8, "status": "ok"},
+       {"name": "参数校验", "service": "data-service", "start_ms": 8, "dur_ms": 4, "status": "ok"},
+       {"name": "查询 ADS 层", "service": "data-service", "start_ms": 12, "dur_ms": 860, "status": "error"},
+       {"name": "Doris 查询", "service": "doris-be-03", "start_ms": 15, "dur_ms": 842, "status": "error"},
+       {"name": "熔断降级", "service": "data-service", "start_ms": 872, "dur_ms": 12, "status": "ok"}]}
+  ]
+}

@@ -1,0 +1,93 @@
+{
+  "knowledge": [
+    {"id": "k1", "title": "数仓分层建模规范", "category": "数仓规范",
+     "updated": "2026-12-10",
+     "desc": "ODS/DWD/DWS/ADS 四层职责边界、命名规范与建模原则。",
+     "content": "# 数仓分层建模规范\n\n## 分层职责\n- **ODS 贴源层**：与业务库保持一致，不加工不清洗，负责增量同步（Flink CDC）与全量快照。命名 ods_{系统}_{表}。\n- **DWD 明细层**：完成清洗、标准化、维度退化，保留最细粒度。事实表命名 dwd_fact_{业务过程}，维表命名 dwd_dim_{主题}。\n- **DWS 汇总层**：面向主题域的轻度汇总（用户×日、省份×日等公共粒度），服务 ADS 与自助分析。\n- **ADS 应用层**：面向具体应用场景（大屏、报表、画像标签），允许跨域整合。\n\n## 建模原则\n1. 事实表使用星型模型，维度适度退化，避免雪花过度。\n2. 缓慢变化维统一 SCD Type2，代理键 + 起止日期。\n3. 指标口径沉淀在指标平台，代码层不得私建口径。\n4. 分区统一按 dt（日粒度），小时级表追加 hh 分区。\n\n## 命名规范\n表名小写下划线；字段名小写下划线；枚举值中文化存储；金额字段 DECIMAL 不允许 FLOAT。"},
+    {"id": "k2", "title": "GMV 指标口径说明", "category": "业务口径",
+     "updated": "2026-11-28",
+     "desc": "GMV 的统计口径、剔除规则与计算链路。",
+     "content": "# GMV 指标口径\n\n**定义**：统计周期内完成支付的订单金额之和（含货到付款确认收货），剔除退款与刷单订单。\n\n**剔除规则**：\n- 支付后退款全额订单不纳入；\n- 风控标记的刷单订单不纳入；\n- 货到付款以确认收货时间为准。\n\n**计算链路**：dwd_fact_trade_payment（支付流水）→ SUM(pay_amount) → dws_trade_user_1d / dws_trade_province_1d → ads_gmv_dashboard。\n\n**对账要求**：ADS 与 DWS 对账差异 ≤ 0.01%，与财务口径差异 ≤ 0.5%。"},
+    {"id": "k3", "title": "支付转化率口径", "category": "业务口径",
+     "updated": "2026-11-20",
+     "desc": "支付转化率定义与漏斗口径。",
+     "content": "# 支付转化率\n\n**定义**：支付笔数 / 下单笔数。\n\n**口径要点**：\n- 分母为有效订单（排除下单即取消）；\n- 分子为支付成功笔数（排除退款）；\n- 跨天支付归属到下单日统计，实时口径与离线口径允许 0.5% 内差异。\n\n**常见维度**：时间 / 省份 / 渠道 / 类目 / 用户分层。"},
+    {"id": "k4", "title": "Doris 查询优化最佳实践", "category": "SQL 最佳实践",
+     "updated": "2026-12-02",
+     "desc": "Doris 分桶分区、物化视图与低基数优化。",
+     "content": "# Doris 查询优化\n\n1. **分桶键**选择高基数列（订单号、用户ID），避免数据倾斜。\n2. **前缀索引**：DUPLICATE KEY 排序列即前缀索引，把高频等值过滤列放前 36 字节。\n3. **物化视图**：对高频聚合维度（省份、渠道）建立物化视图，查询自动命中。\n4. **低基数列**使用 BITMAP 类型（uv 去重场景），或建 BloomFilter 索引。\n5. 大表 join 小表使用 Broadcast Join（小表 < 2GB）。\n6. 避免 SELECT *；点查务必带分区列 dt。"},
+    {"id": "k5", "title": "Flink 实时链路稳定性手册", "category": "架构文档",
+     "updated": "2026-11-15",
+     "desc": "Checkpoint、背压与状态后端调优手册。",
+     "content": "# Flink 稳定性手册\n\n**Checkpoint**：间隔 60s，超时 10min，增量 Checkpoint（RocksDB）。对齐超时 60s 防背压死锁。\n\n**背压排查**：上下游算子并行度不匹配 → 增大下游并行度；热点 key → 两阶段聚合；外部系统慢 → 异步 IO。\n\n**状态后端**：RocksDB，托管内存 256MB/算子，TTL 必须设置（订单 join 维 2h）。\n\n**重启策略**：固定延迟重启，5 分钟 3 次后告警人工介入。"},
+    {"id": "k6", "title": "数据服务网关限流与鉴权规范", "category": "架构文档",
+     "updated": "2026-12-05",
+     "desc": "API 分级限流、AK/SK 与 JWT 双模鉴权。",
+     "content": "# 数据服务治理\n\n**鉴权**：内部调用 AK/SK（HMAC 签名）+ IP 白名单；外部业务 JWT（OAuth2）。密钥统一托管 KMS，90 天强制轮换。\n\n**限流**：按调用方维度滑动窗口限流；默认 500 QPS，大屏等核心调用方单独配额；超限返回 429 并降级缓存数据。\n\n**熔断**：P99 超 SLO 1.5 倍持续 3min 触发熔断，半开探测恢复。\n\n**版本**：API 版本语义化 v1/v2，废弃版本保留 90 天兼容期。"},
+    {"id": "k7", "title": "实时大屏数据链路说明", "category": "架构文档",
+     "updated": "2026-10-30",
+     "desc": "实时大屏从事件到展示的完整链路。",
+     "content": "# 实时大屏链路\n\n埋点/订单事件 → Kafka（trade_order 24 分区）→ Flink 双流 join（订单×支付）→ Doris 明细表 → ADS 秒级聚合 → svc_realtime_screen 接口 → 大屏 WebSocket 推送。\n\n端到端延迟 P99 ≤ 3s。大屏断开重连后由服务端补发最近 60s 趋势，保证曲线连续。"},
+    {"id": "k8", "title": "RFM 用户分层口径", "category": "业务口径",
+     "updated": "2026-12-08",
+     "desc": "RFM 分层 v1 定义与阈值。",
+     "content": "# RFM 分层 v1\n\n- **R 最近一次支付距今天数**：<=30 / 31-90 / >90；\n- **F 近 90 天支付次数**：>=6 / 2-5 / 1；\n- **M 近 90 天支付金额**：>=2000 / 500-2000 / <500。\n\n**分层结果**：高价值（R低F高M高）、成长型（R低F低M中）、沉默型（R高）、流失预警（R>90 且近 30 天无访问）。\n\nv2 方案正在评审：新增 30/60/90 天三档流失细分。"}
+  ],
+  "prompts": [
+    {"id": "p1", "name": "指标口径问答助手", "scene": "智能问答",
+     "template": "你是数据平台口径专家。请基于以下检索到的口径文档回答用户问题，只使用文档中的事实，不确定时明确说明。\n\n【检索上下文】\n{{context}}\n\n【用户问题】\n{{question}}",
+     "desc": "带 RAG 检索增强的指标口径问答，引用来源可追溯。", "updated": "2026-12-01"},
+    {"id": "p2", "name": "NL2SQL 元数据增强生成", "scene": "NL2SQL",
+     "template": "根据以下表结构将自然语言转译为 Doris SQL。只输出 SQL 与必要说明。\n\n【表结构】\n{{schema}}\n\n【指标口径】\n{{metrics}}\n\n【用户需求】\n{{question}}",
+     "desc": "注入表结构与指标口径的 NL2SQL 生成，提升准确率。", "updated": "2026-11-22"},
+    {"id": "p3", "name": "SQL 审查专家", "scene": "SQL 审查",
+     "template": "审查以下 SQL 的性能与规范问题，按严重程度列出：分区裁剪、数据倾斜、笛卡尔积、类型转换。\n\n【SQL】\n{{sql}}",
+     "desc": "开发提交前自动 SQL 审查，拦截低效查询。", "updated": "2026-11-18"},
+    {"id": "p4", "name": "数据异常分析 Agent", "scene": "智能诊断",
+     "template": "用户报告指标异常：{{metric}} 在 {{time_range}} 出现 {{direction}}。\n请按步骤分析：1) 波动幅度量化 2) 维度下钻定位 3) 关联链路检查 4) 给出结论与建议。",
+     "desc": "指标异动归因分析的多步 Agent 提示词。", "updated": "2026-12-12"},
+    {"id": "p5", "name": "埋点日志解析（Few-shot）", "scene": "数据清洗",
+     "template": "将以下半结构化埋点 JSON 解析为结构化字段，缺失字段填 NULL：\n示例：{\"e\":\"pv\",\"uid\":123,\"p\":\"/home\"} → event=pv,user_id=123,page=/home\n输入：{{log}}",
+     "desc": "Few-shot 提示词用于非标埋点解析兜底。", "updated": "2026-10-20"}
+  ],
+  "models": [
+    {"id": "local-sim", "name": "本地模拟推理引擎", "provider": "Local Simulation",
+     "enabled": true, "desc": "演示版内置检索式问答引擎（意图识别 + BM25 检索 + 模板生成），零依赖可离线运行。",
+     "config": {}, "metrics": {"tokens_today": 0, "latency_avg_ms": 0, "calls_today": 0, "hit_rate": 0}},
+    {"id": "openai-compat", "name": "OpenAI 兼容服务", "provider": "OpenAI Compatible",
+     "enabled": false, "desc": "接入任意 OpenAI 兼容 API（DeepSeek / Qwen / GLM 等），配置后智能助手自动切换为真实模型。",
+     "config": {"base_url": "https://api.deepseek.com/v1", "model": "deepseek-chat", "api_key": "", "temperature": 0.3},
+     "metrics": {"tokens_today": 0, "latency_avg_ms": 0, "calls_today": 0, "hit_rate": 0}},
+    {"id": "anthropic", "name": "Anthropic Claude", "provider": "Anthropic",
+     "enabled": false, "desc": "接入 Claude 系列模型（需 ANTHROPIC_API_KEY 环境变量或在此配置）。",
+     "config": {"model": "claude-opus-5", "api_key": "", "max_tokens": 2048},
+     "metrics": {"tokens_today": 0, "latency_avg_ms": 0, "calls_today": 0, "hit_rate": 0}}
+  ],
+  "agents": [
+    {"id": "ag1", "name": "数据问答 Agent", "scene": "智能问答",
+     "steps": [
+       {"name": "意图识别", "type": "intent", "desc": "判断问题类型：指标口径 / 表结构 / SQL / 运维"},
+       {"name": "知识检索 (RAG)", "type": "retrieval", "desc": "从知识库与元数据中心检索相关文档"},
+       {"name": "答案生成", "type": "llm", "desc": "基于检索上下文生成答案并标注引用"}
+     ],
+     "status": "online", "runs_today": 0, "avg_ms": 320},
+    {"id": "ag2", "name": "NL2SQL Agent", "scene": "数据开发",
+     "steps": [
+       {"name": "意图解析", "type": "intent", "desc": "解析指标、维度、时间范围与过滤条件"},
+       {"name": "元数据检索", "type": "retrieval", "desc": "检索指标口径与表结构元数据"},
+       {"name": "SQL 生成", "type": "llm", "desc": "生成 Doris SQL"},
+       {"name": "语法校验", "type": "verify", "desc": "SQL 解析器校验 + 口径一致性检查"},
+       {"name": "执行与结果", "type": "exec", "desc": "演示环境安全执行并返回结果"}
+     ],
+     "status": "online", "runs_today": 0, "avg_ms": 860},
+    {"id": "ag3", "name": "指标异动归因 Agent", "scene": "智能诊断",
+     "steps": [
+       {"name": "波动检测", "type": "intent", "desc": "量化指标波动幅度与显著性"},
+       {"name": "维度下钻", "type": "retrieval", "desc": "按省份/渠道/类目定位主要贡献维度"},
+       {"name": "链路关联", "type": "retrieval", "desc": "检查管道任务、告警与发布记录"},
+       {"name": "归因报告", "type": "llm", "desc": "生成结论与建议"}
+     ],
+     "status": "offline", "runs_today": 0, "avg_ms": 2100}
+  ],
+  "conversations": []
+}

@@ -1,0 +1,86 @@
+[
+  {"id": "svc_gmv_query", "name": "实时 GMV 查询", "group": "交易域", "method": "GET",
+   "path": "/api/ds/v1/trade/gmv", "version": "v1.2",
+   "desc": "查询实时/历史 GMV 与订单指标，支撑经营大屏与 BI 报表。底层查询 ADS 层 ads_gmv_dashboard。",
+   "params": [
+     {"name": "dt", "type": "string", "required": true, "example": "2026-12-24", "desc": "统计日期"},
+     {"name": "province", "type": "string", "required": false, "example": "广东", "desc": "省份筛选"},
+     {"name": "channel", "type": "string", "required": false, "example": "APP", "desc": "渠道筛选"}
+   ],
+   "response_example": {"code": 0, "data": {"dt": "2026-12-24", "gmv": 2384602.50, "order_cnt": 24812, "pay_rate": 0.938, "uv": 89214}},
+   "qps": 320, "avg_ms": 42, "p99_ms": 186, "rate_limit": "500 QPS", "auth": "AK/SK + IP 白名单",
+   "status": "online", "owner": "周子墨", "callers": [{"name": "经营大屏", "calls": 6210}, {"name": "BI 报表", "calls": 3120}, {"name": "运营工作台", "calls": 1830}]}
+ ,
+  {"id": "svc_order_detail", "name": "订单明细查询", "group": "交易域", "method": "GET",
+   "path": "/api/ds/v1/trade/order/{order_id}", "version": "v1.0",
+   "desc": "按订单 ID 查询订单明细与状态流转，供客服与风控系统调用。",
+   "params": [
+     {"name": "order_id", "type": "string", "required": true, "example": "OD202612240001", "desc": "订单ID"}
+   ],
+   "response_example": {"code": 0, "data": {"order_id": "OD202612240001", "user_id": "U000123456", "amount": 259.00, "status": "已支付", "channel": "APP", "province": "广东"}},
+   "qps": 210, "avg_ms": 28, "p99_ms": 120, "rate_limit": "300 QPS", "auth": "JWT",
+   "status": "online", "owner": "周子墨", "callers": [{"name": "客服系统", "calls": 4820}, {"name": "风控系统", "calls": 2350}]}
+ ,
+  {"id": "svc_user_profile", "name": "用户画像标签查询", "group": "用户域", "method": "GET",
+   "path": "/api/ds/v1/user/profile", "version": "v1.1",
+   "desc": "查询用户 RFM/活跃分层与偏好类目标签，供精准营销与推荐系统使用。",
+   "params": [
+     {"name": "user_id", "type": "string", "required": true, "example": "U000123456", "desc": "用户ID"}
+   ],
+   "response_example": {"code": 0, "data": {"user_id": "U000123456", "rfm_level": "高价值", "active_level": "活跃", "prefer_cat": "数码家电", "vip_level": 3}},
+   "qps": 460, "avg_ms": 18, "p99_ms": 64, "rate_limit": "800 QPS", "auth": "JWT",
+   "status": "online", "owner": "林晚晴", "callers": [{"name": "推荐系统", "calls": 18200}, {"name": "营销平台", "calls": 9400}, {"name": "会员中心", "calls": 2100}]}
+ ,
+  {"id": "svc_province_rank", "name": "省份销售排行", "group": "交易域", "method": "GET",
+   "path": "/api/ds/v1/trade/province/rank", "version": "v1.0",
+   "desc": "按省份返回 GMV/订单排行，供区域运营与供应链调配。",
+   "params": [
+     {"name": "dt", "type": "string", "required": true, "example": "2026-12-24", "desc": "统计日期"},
+     {"name": "top", "type": "int", "required": false, "example": "10", "desc": "返回条数"}
+   ],
+   "response_example": {"code": 0, "data": [{"province": "广东", "gmv": 412300.00, "order_cnt": 4210}, {"province": "江苏", "gmv": 356800.00, "order_cnt": 3652}]},
+   "qps": 96, "avg_ms": 55, "p99_ms": 240, "rate_limit": "200 QPS", "auth": "AK/SK",
+   "status": "online", "owner": "周子墨", "callers": [{"name": "区域运营", "calls": 3120}, {"name": "供应链系统", "calls": 980}]}
+ ,
+  {"id": "svc_product_top", "name": "商品销售 TOP 榜", "group": "商品域", "method": "GET",
+   "path": "/api/ds/v1/product/top", "version": "v1.0",
+   "desc": "商品销售额/销量 TOP 榜单，服务首页推荐位与运营选品。",
+   "params": [
+     {"name": "dt", "type": "string", "required": true, "example": "2026-12-24", "desc": "统计日期"},
+     {"name": "cat1", "type": "string", "required": false, "example": "数码家电", "desc": "一级类目"},
+     {"name": "top", "type": "int", "required": false, "example": "20", "desc": "返回条数"}
+   ],
+   "response_example": {"code": 0, "data": [{"rank": 1, "product_name": "X 手机 Pro", "sale_amount": 862100.00, "sale_cnt": 1432}]},
+   "qps": 130, "avg_ms": 38, "p99_ms": 150, "rate_limit": "300 QPS", "auth": "AK/SK",
+   "status": "grayscale", "owner": "陈墨白", "callers": [{"name": "首页推荐位", "calls": 5210}, {"name": "运营选品", "calls": 870}]}
+ ,
+  {"id": "svc_marketing_roi", "name": "营销 ROI 查询", "group": "营销域", "method": "GET",
+   "path": "/api/ds/v1/marketing/roi", "version": "v1.0",
+   "desc": "按活动查询 ROI 与转化漏斗，供营销预算决策。",
+   "params": [
+     {"name": "campaign_id", "type": "string", "required": true, "example": "CP20261201", "desc": "活动ID"}
+   ],
+   "response_example": {"code": 0, "data": {"campaign_id": "CP20261201", "cost": 120000.00, "gmv": 612000.00, "roi": 5.1, "ctr": 0.086}},
+   "qps": 42, "avg_ms": 66, "p99_ms": 310, "rate_limit": "100 QPS", "auth": "JWT",
+   "status": "online", "owner": "陈墨白", "callers": [{"name": "营销平台", "calls": 1640}]}
+ ,
+  {"id": "svc_realtime_screen", "name": "实时大屏聚合数据", "group": "交易域", "method": "GET",
+   "path": "/api/ds/v1/realtime/screen", "version": "v1.3",
+   "desc": "实时大屏聚合接口：GMV/订单/UV 滚动指标与省份/渠道分布，秒级新鲜度。",
+   "params": [
+     {"name": "scope", "type": "string", "required": false, "example": "today", "desc": "统计范围 today/last1h"}
+   ],
+   "response_example": {"code": 0, "data": {"gmv": 2384602.50, "orders": 24812, "uv": 89214, "pay_rate": 0.938, "trend": [[1766544000000, 12, 1240.5]]}},
+   "qps": 12, "avg_ms": 21, "p99_ms": 48, "rate_limit": "60 QPS", "auth": "AK/SK",
+   "status": "online", "owner": "周子墨", "callers": [{"name": "实时大屏", "calls": 8640}]}
+ ,
+  {"id": "svc_inventory_warning", "name": "库存预警查询", "group": "供应链域", "method": "GET",
+   "path": "/api/ds/v1/supply/inventory/warning", "version": "v1.0",
+   "desc": "查询低于安全库存的 SKU 清单与建议补货量。",
+   "params": [
+     {"name": "warehouse_id", "type": "string", "required": false, "example": "WH001", "desc": "仓库ID"}
+   ],
+   "response_example": {"code": 0, "data": [{"sku_id": "SKU1024", "stock": 320, "safety_stock": 800, "suggest_replenish": 1200}]},
+   "qps": 28, "avg_ms": 74, "p99_ms": 280, "rate_limit": "100 QPS", "auth": "AK/SK",
+   "status": "offline", "owner": "韩青山", "callers": [{"name": "WMS 仓储", "calls": 640}]}
+]
